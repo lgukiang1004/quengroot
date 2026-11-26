@@ -3,7 +3,7 @@
    - 성경 본문(bible/*.json)은 한 번 읽으면 폰에 저장 → 인터넷이 약해도 열려요
    - Supabase(실시간·글쓰기)는 저장하지 않고 항상 인터넷으로
    - 음원 파일(mp3 등)은 저장하지 않아요 (용량이 커서) */
-const VERSION = "qpc-2026-11-21e";
+const VERSION = "qpc-2026-11-26c";
 const SHELL = ["./", "index.html", "style.css", "app.js", "world.js", "jam-audio.js", "data.js", "verses.js", "quiz-bank.js", "config.js", "lib/three.min.js", "christmas-reason-cover.jpg", "cheese-mellow-poster.jpg", "ad-banner.jpg",
   "manifest.webmanifest", "icons/icon-192.png", "icons/logo-160.png", "icons/favicon-64.png"];
 
@@ -17,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET") return;
   if (/supabase\.(co|in)/.test(url.hostname)) return; // 실시간·데이터는 항상 인터넷
-  if (/\.(mp3|m4a|wav)$/i.test(url.pathname)) return; // 음원은 브라우저가 알아서 조금씩 받아요 (저장 안 함)
+  if (/\.(mp3|m4a|wav|ogg|oga)$/i.test(url.pathname) || /wikimedia\.org$/.test(url.hostname)) return; // 음원(마당 캐롤 포함)은 브라우저가 알아서 조금씩 받아요 (저장 안 함)
   // 성경 본문: 저장된 것 먼저
   if (url.origin === location.origin && url.pathname.includes("/bible/")) {
     e.respondWith(caches.open("qpc-bible").then(async (c) => {

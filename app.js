@@ -3139,18 +3139,60 @@ const Sound = {
     ["Coventry Carol · 미 육군 합창단", "6/66/U.S._Army_Band_-_Coventry_Carol.ogg"],
     ["This Endris Night · 미 육군 합창단", "1/19/U.S._Army_Band_-_This_Endris_Night.ogg"],
     ["거룩한 밤 (O Holy Night) · 미 공군 군악대", "8/87/O_Holy_Night_-_Concert_Band_-_United_States_Air_Force_Heritage_of_America_Band.mp3"],
+    // 2026-11-26 추가: 미 공군 군악대 '퍼블릭 도메인 음악'에서 나온 녹음 (music.af.mil → Wikimedia Commons)
+    ["기쁘다 구주 오셨네 (Joy to the World) · 미 공군 군악대", "5/51/Joy_to_the_World_-_Diplomats_-_United_States_Air_Force_Band.mp3"],
+    ["Go Tell It on the Mountain · 미 공군 군악대", "c/c9/Go_Tell_It_on_the_Mountain_-_Diplomats_-_United_States_Air_Force_Band.mp3"],
+    ["It Came Upon the Midnight Clear · 미 공군 군악대", "6/6f/It_Came_Upon_the_Midnight_Clear_-_Diplomats_-_United_States_Air_Force_Band.mp3"],
+    ["천사 찬송하기를 · 미 공군 합창단", "e/ee/Hark_the_Herald_Angels_Sing_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3"],
+    ["캐롤 메들리 (Carols of the Season) · 미 공군 합창단", "4/4a/Carols_of_the_Season_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3"],
+    ["캐롤 모음 (Celebration of Carols) · 미 공군 군악대", "4/4f/Celebration_of_Carols_-_Concert_Band_-_United_States_Air_Force_Band_of_the_Rockies.mp3"],
+    ["Here We Come A-Wassailing · 미 공군 합창단", "1/1e/Here_We_Come_A'Wassailing_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3"],
+    ["We Wish You a Merry Christmas · 미 공군 밴드", "6/65/We_Wish_You_a_Merry_Christmas_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3"],
+    ["In the Bleak Midwinter · 미 공군 금관 앙상블", "2/25/In_the_Bleak_Midwinter_-_Stellar_Brass_-_United_States_Air_Force_Band_of_the_Rockies.mp3"],
   ],
   carolEl: null, carolI: -1, carolOrder: [], carolFails: 0, carolTry: 0, carolNow: "",
   carolSeason() { const d = nyDay(), m = +d.slice(5, 7), day = +d.slice(8, 10); return m === 12 || (m === 11 && day >= 20); },
   // k: 0 Commons mp3 변환본 · 1 Commons 원본 · 2 영어 위키 mp3 변환본 · 3 영어 위키 원본 (파일이 어느 쪽에 있든 찾아요)
-  carolSrc(path, k) { const C = `https://upload.wikimedia.org/wikipedia/${k >= 2 ? "en" : "commons"}/`, f = path.split("/").pop(); return k % 2 === 0 && !/\.mp3$/.test(f) ? `${C}transcoded/${path}/${f}.mp3` : C + path; },
-  carols() {
+  carolSrc(path, k) { const C = `https://upload.wikimedia.org/wikipedia/${k >= 2 ? "en" : "commons"}/`, f = path.split("/").pop(); return encodeURI(k % 2 === 0 && !/\.mp3$/.test(f) ? `${C}transcoded/${path}/${f}.mp3` : C + path); },
+  // 🎄 2026-11-26: 사용자가 고른 유튜브 영상(크리스마스 찬송가 오케스트라, 약 30분)을 먼저 틀어요.
+  //   모두 같은 부분을 듣도록 '지금 시각'으로 시작 위치를 정하고, 끝나면 처음부터 다시. 유튜브가 안 되면(막힘·오류·15초 넘게 준비 안 됨) 위 캐롤 녹음으로.
+  //   유튜브 규칙상 플레이어를 숨기면 안 돼서 화면 구석에 작은 플레이어(#yardPlayer, 끌어서 옮기기 가능)가 떠요.
+  YARD_YT: { v: "idAY1s85LPg", t: "성탄: 가장 아름다운 이름 예수 · 크리스마스 찬송가 오케스트라" },
+  yt: null, ytReady: false, ytFail: false, ytLoading: false, ytPlayingAt: 0, ytAskAt: 0,
+  carols() { if (!this.ytFail) { this.yardYT(); return; } this.carolsAudio(); },
+  yardBox() {
+    let box = $("#yardPlayer");
+    if (!box) { box = h("div", { class: "cd-player mini yard-player", id: "yardPlayer", hidden: true }, h("div", { class: "cd-player-head" }, h("span", { text: "🎄" }), h("b", { text: "마당 캐롤" }), h("button", { class: "icon-btn", title: "배경음 끄기", text: "✕", onclick: () => setSound(false) })), h("div", { class: "cd-frame" }, h("div", { id: "yardYT" })), h("p", { class: "lp-now", text: this.YARD_YT.t }), h("button", { class: "btn primary sm yp-tap", hidden: true, text: "▶ 눌러서 캐롤 듣기", onclick: () => { this.ytAskAt = 0; this.ytSync(true); } })); $("#viewport").append(box); plMakeDraggable(box); }
+    return box;
+  },
+  yardYT() {
+    const box = this.yardBox();
+    if (!this.tickOn) { this.tickOn = true; setInterval(() => this.carolTick(), 1500); }
+    if (this.yt || this.ytLoading) { this.carolTick(); return; }
+    this.ytLoading = true;
+    const failTimer = setTimeout(() => { if (!this.ytReady) this.ytGiveUp(); }, 15000);
+    ytApi().then((YT) => {
+      this.yt = new YT.Player("yardYT", { width: 88, height: 50, videoId: this.YARD_YT.v, playerVars: { autoplay: 0, playsinline: 1, controls: 0, rel: 0, modestbranding: 1, disablekb: 1 },
+        events: {
+          onReady: () => { clearTimeout(failTimer); this.ytReady = true; try { this.yt.setVolume(40); } catch (e) {} this.carolTick(); },
+          onStateChange: (e) => { if (e.data === 1) { this.ytPlayingAt = Date.now(); box.querySelector(".yp-tap").hidden = true; } if (e.data === 0) { try { this.yt.seekTo(0, true); this.yt.playVideo(); } catch (er) {} } },
+          onError: () => this.ytGiveUp(),
+        } });
+    }).catch(() => this.ytGiveUp());
+    void box;
+  },
+  ytGiveUp() { if (this.ytFail) return; this.ytFail = true; const b = $("#yardPlayer"); if (b) b.hidden = true; try { this.yt && this.yt.destroy(); } catch (e) {} this.yt = null; if (this.carolWant()) this.carolsAudio(); },
+  ytSync(force) { // 모두 같은 부분: 지금 시각 ÷ 영상 길이의 나머지
+    const y = this.yt; if (!y || !this.ytReady) return;
+    try { const dur = y.getDuration() || 0, at = dur > 60 ? (Date.now() / 1000) % dur : 0, cur = y.getCurrentTime() || 0; if (force || Math.abs(cur - at) > 8) y.seekTo(at, true); y.playVideo(); } catch (e) {}
+  },
+  carolsAudio() {
     if (!this.carolEl) {
       const el = this.carolEl = new Audio(); el.preload = "auto"; el.volume = 0;
       el.addEventListener("ended", () => this.carolNext());
       el.addEventListener("playing", () => { this.carolFails = 0; });
       el.addEventListener("error", () => { if (this.carolTry < 3) { this.carolTry++; el.src = this.carolSrc(this.CAROLS[this.carolI][1], this.carolTry); this.carolWant() && el.play().catch(() => {}); } else { this.carolFails++; if (this.carolFails < this.CAROLS.length) this.carolNext(); } });
-      setInterval(() => this.carolTick(), 1500);
+      if (!this.tickOn) { this.tickOn = true; setInterval(() => this.carolTick(), 1500); }
     }
     if (this.carolI < 0) this.carolNext(); else this.carolTick();
   },
@@ -3168,6 +3210,18 @@ const Sound = {
     return this.on && S.room === "yard" && this.carolSeason() && !document.hidden && !(cd && !cd.hidden) && !(lp && !lp.hidden) && !LST.on;
   },
   carolTick() {
+    if (!this.ytFail && (this.yt || this.ytLoading)) { // 🎬 유튜브 모드
+      const box = $("#yardPlayer"), want = this.carolWant(); if (!box) return;
+      box.hidden = !want; if (!this.ytReady) return;
+      let st = -1; try { st = this.yt.getPlayerState(); } catch (e) {}
+      if (want) {
+        if (st !== 1 && st !== 3) { this.ytSync(st === 5 || st === -1); if (!this.ytAskAt) this.ytAskAt = Date.now(); }
+        if (st === 1) this.ytAskAt = 0;
+        const tap = box.querySelector(".yp-tap"); if (tap) tap.hidden = !(this.ytAskAt && Date.now() - this.ytAskAt > 4000); // 폰이 자동 재생을 막으면 '눌러서 듣기'
+        if (store.get("carolHint", "") !== nyDay() && st === 1) { store.set("carolHint", nyDay()); toast("🎄 마당에 크리스마스 찬송가가 흘러요 (작은 플레이어는 끌어서 옮길 수 있어요)"); }
+      } else if (st === 1 || st === 3) { try { this.yt.pauseVideo(); } catch (e) {} }
+      return;
+    }
     const el = this.carolEl; if (!el) return;
     if (this.carolWant()) { if (el.paused && el.src) el.play().catch(() => {}); el.volume = Math.min(0.32, el.volume + 0.08); }
     else if (!el.paused) { el.volume = Math.max(0, el.volume - 0.16); if (el.volume <= 0.01) el.pause(); }
@@ -3324,6 +3378,7 @@ const Sound = {
   },
   stop() {
     if (this.carolEl && !this.carolWant()) this.carolEl.pause();
+    if (this.yt && this.ytReady && !this.carolWant()) { try { this.yt.pauseVideo(); } catch (e) {} const b = $("#yardPlayer"); if (b) b.hidden = true; }
     this.timers.forEach(clearInterval); this.timers = [];
     this.srcs.forEach((s) => { try { s.stop(); } catch {} }); this.srcs = [];
     if (this.master) {
@@ -5769,8 +5824,8 @@ function plRestore(el) {
   el.style.left = Math.max(4, Math.min(W2 - el.offsetWidth - 4, pos.x * W2)) + "px";
   el.style.top = Math.max(4, Math.min(H2 - 40, pos.y * H2)) + "px";
 }
-["cdPlayer", "listenPlayer"].forEach((id) => {
-  const el = document.getElementById(id); if (!el) return;
+function plMakeDraggable(el) {
+  const id = el.id;
   const head = el.querySelector(".cd-player-head"); if (!head) return;
   head.title = "잡고 끌어서 옮겨요 · 두 번 누르면 원래 자리";
   let drag = null;
@@ -5789,7 +5844,8 @@ function plRestore(el) {
   head.addEventListener("dblclick", () => { delete el.dataset.moved; el.style.left = el.style.right = el.style.top = el.style.bottom = ""; store.set("plPos_" + id, null); toast("플레이어를 원래 자리로 돌려놨어요"); });
   new MutationObserver(() => { if (!el.hidden && !el.dataset.moved) plRestore(el); }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
   plRestore(el);
-});
+}
+["cdPlayer", "listenPlayer"].forEach((id) => { const el = document.getElementById(id); if (el) plMakeDraggable(el); });
 
 /* ================= 📱 아래 막대들 쌓기 (2026-11-19) =================
    화면 아래 막대(돗자리·캠프파이어·호숫가·스케이트·농구·간식·청음회 같이 듣기·말씀 카드)가 여러 개 떠도 겹치지 않게
@@ -5819,7 +5875,7 @@ function stackTop() {
   if (mobile) { // 폰: 왼쪽 위 "지금 모여요"와 게시판 제목 아래부터
     const ph = $(".panel:not([hidden]) .panel-head"); if (vis(gb)) y = Math.max(y, rel(gb).bottom + 8); if (vis(ph)) y = Math.max(y, rel(ph).bottom + 8);
   } else if (vis(gb)) { gb.style.top = y + "px"; y = rel(gb).top + gb.offsetHeight + 8; }
-  for (const id of ["cdPlayer", "listenPlayer", "peoplePop", "funPop"]) {
+  for (const id of ["cdPlayer", "listenPlayer", "yardPlayer", "peoplePop", "funPop"]) {
     const el = document.getElementById(id); if (!vis(el) || el.dataset.moved) continue; // 손으로 옮긴 플레이어는 그 자리 그대로
     el.style.top = y + "px"; y += el.offsetHeight + 8;
     if (id === "peoplePop" || id === "funPop") el.style.maxHeight = Math.max(160, vr.height - parseFloat(el.style.top) - 12) + "px";

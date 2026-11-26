@@ -27,7 +27,9 @@
 - **2026-11-26 (`-carol.zip`)**:
   - **🎶 자동 청음회 곡 = 추천 찬양 TOP**: `listen_auto_ensure` 곡 고르기를 '최신 5곡' → **❤️ 순위(이번 주 ❤️ → 전체 ❤️ → 최신) 위에서부터, 전체 30분 안팎(32분 이하) 4~5곡**(긴 곡이라 넘치면 건너뛰고 다음 곡; 4곡이 25분 넘으면 거기서 끝). 제목 "이번 주 추천 찬양 TOP 청음회". 서버는 `supabase-update-listen-top.sql`(작은 파일, 한 번 실행) — `supabase-update-explore.sql`에도 같이 반영.
   - **🎄 마당 캐롤 (진짜 녹음)**: 11/20~12/31 마당 배경음 = `Sound.CAROLS` 10곡 — 미 육군 합창단 'Pershing's Own'(Hark! The Herald Angels Sing · Angels We Have Heard on High · O Tannenbaum · Il est né · Fum Fum Fum · Lo How a Rose · Coventry Carol · This Endris Night) + 미 공군 군악대(Deck the Halls · O Holy Night). **미국 연방정부 저작물 = 퍼블릭 도메인**, 곡도 모두 1929년 전 곡. 파일은 사이트에 넣지 않고 **Wikimedia Commons(upload.wikimedia.org)에서 바로 재생**(아이폰용 mp3 변환본 → 원본 ogg → 영어 위키 쪽 순서로 찾음, 안 되면 다음 곡). 섞어서 계속, 볼륨 0.32, 바람·새소리는 작게(0.4). 청음회·CD 플레이어가 켜져 있거나 마당이 아니거나 화면을 안 보면 저절로 작아지며 멈춤(`carolWant`/`carolTick`). 하루 한 번 "🎄 마당 캐롤: 곡 이름" 안내. sw.js는 ogg·wikimedia를 저장하지 않게.
-- 버전: world `2026-11-21f` = app `WORLD_VER`(이번엔 world 안 바뀜), sw `qpc-2026-11-26a`.
+  - **캐롤 19곡으로 늘림 (`-carol2.zip`)**: 미 공군 군악대 '퍼블릭 도메인 음악'(music.af.mil → Commons) 9곡 추가 — 기쁘다 구주 오셨네(Diplomats) · Go Tell It on the Mountain · It Came Upon the Midnight Clear · 천사 찬송하기를(Singing Sergeants) · Carols of the Season · Celebration of Carols · Here We Come A-Wassailing · We Wish You a Merry Christmas · In the Bleak Midwinter. 주소는 `encodeURI`로(아포스트로피·악센트 파일 이름).
+  - **마당 = 사용자가 고른 유튜브 (`-yardyt.zip`)**: `Sound.YARD_YT` = 「성탄: 가장 아름다운 이름 예수 | 크리스마스 찬송가 오케스트라」(RX FOR THE SOUL, idAY1s85LPg, 약 30분). 크리스마스 철 마당에서 **먼저 유튜브**(작은 플레이어 `#yardPlayer`, 끌어서 옮기기 `plMakeDraggable`, `stackTop`에 포함, ✕ = 배경음 끄기), 모두 같은 부분을 듣게 '지금 시각 % 영상 길이'로 맞춤(8초 넘게 어긋나면), 끝나면 처음부터. 폰이 자동 재생을 막으면 4초 뒤 "▶ 눌러서 캐롤 듣기". 유튜브가 막히거나 오류·15초 안에 준비 안 되면 `ytGiveUp` → 저작권 없는 캐롤 19곡(`carolsAudio`). 영상을 바꾸려면 `YARD_YT.v`(영상 번호 11자)와 `t`만 고치면 됨.
+- 버전: world `2026-11-21f` = app `WORLD_VER`(이번엔 world 안 바뀜), sw `qpc-2026-11-26c`.
 
 ## 🌙 2·3차 새 단장 (2026-11-18 오후) — `quengroot-netlify-2026-11-18-round3.zip`
 - **🔥 뒷마당 다시 짓기 (사용자 그림대로, 건물이 앞)** world.js `buildBackyard`:

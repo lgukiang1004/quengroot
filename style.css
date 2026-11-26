@@ -1174,3 +1174,6 @@ body.typing .composer { padding-top: 6px; padding-bottom: 6px; }
 /* 🐾 고양이 산책 확인 버튼 */
 .cat-go { margin: 8px 0 4px; font-size: 15px; }
 .cat-go-hint { margin: 8px 0 4px; text-align: center; font-weight: 700; color: #8a6a44; background: #fff6d6; border-radius: 10px; padding: 7px; }
+/* 🎄 마당 캐롤 유튜브 플레이어 (작게) */
+.yard-player .yp-tap { grid-column: 2; font-size: 12px; padding: 4px 8px; margin-top: 2px; }
+.yard-player .lp-now { color: #f2d98a; }
