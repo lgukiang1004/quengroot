@@ -24,7 +24,10 @@
 - **2026-11-21 (`-twogifts.zip`) 🎁 착장 두 개 같이 입기**: 오늘의 미션 선물 + 🎒 탐험 상자 꾸미기를 둘 다 받으면 **같이 입음**. app `giftActives()`(24시간 안 받은 것 최근 순 2개, '오늘은 벗기' 한 건 빼고) → `mySkins().costume` + `costume2`(presence로 다른 사람에게도). world `safeLook.costume2`, `lookKeyOf`에 추가, 캐릭터 만들 때 두 번째도 `make`(둘 다 손에 드는 거면 두 번째는 왼손, 성경 인물 겉옷 두 벌이면 하나만, 모자처럼 덮는 게 하나라도 있으면 원래 모자 안 씀, 다니엘 사자는 어느 쪽이든). 선물·도감 탭과 '지금 입고 있는 선물'에 둘 다 보이고 각각 벗기 버튼.
 - **2026-11-21 (`-muff.zip`)**: ① 🎧 털 귀마개 머리띠가 얼굴 앞뒤로 지나가던 것 → 귀에서 귀로 머리 위를 넘어가게(뽀글 파마·파마는 더 크게, 머리카락 밖으로). ② 🎥 카메라가 물건에 막혀 당겨질 때 내 머리 속으로 들어가던 것 → 1.8m보다 가까이 안 오고 대신 위로 올라가 내려다봄. ③ 🐾 산책 고양이: 내가 멈추면 가까이 와서 **앉아서 나를 봐요**(`P.rest`, 다시 걸으면 따라옴, 몸만 돌리는 건 안 따라옴).
 - **2026-11-21 (`-cats.zip`) 🐈 고양이 자세**: world `catPose(c, walking, eating, t, petting, i, lie)`를 자세(mode)별로 다시 만듦 — 처음 모양을 `c.pd`에 기억(⚠ 마당 고양이는 `c.def`가 CATS 설정이라 다른 이름), 자세가 바뀔 때만 몸 자리 이동. **앉기**: 엉덩이 땅·가슴 위로·앞발 곧게·뒷발 접기·꼬리 바닥(예전엔 뒷다리가 뒤로 뻗어 이상했음). **엎드리기(식빵)**: 배 바닥·앞발 앞으로·꼬리 옆, 숨 쉬듯 살짝. **마당 고양이 쉬는 자리** `CAT_LOUNGE` 14곳(캣타워 꼭대기 방석 h 2.25 · 아래 집 지붕 1.14 · 벤치 3개 0.49 · 풀밭 8곳 · 콘도 바닥판): 5분마다 고양이마다 40%쯤 2분 30초 동안 그 자리로 걸어가 폴짝 올라가서 엎드림(`hash32`로 시각 계산 → 모두 같은 화면, 5마리 서로 다른 자리), 이름표도 높이 따라 올라감.
-- 버전: world `2026-11-21f` = app `WORLD_VER`, sw `qpc-2026-11-21e`.
+- **2026-11-26 (`-carol.zip`)**:
+  - **🎶 자동 청음회 곡 = 추천 찬양 TOP**: `listen_auto_ensure` 곡 고르기를 '최신 5곡' → **❤️ 순위(이번 주 ❤️ → 전체 ❤️ → 최신) 위에서부터, 전체 30분 안팎(32분 이하) 4~5곡**(긴 곡이라 넘치면 건너뛰고 다음 곡; 4곡이 25분 넘으면 거기서 끝). 제목 "이번 주 추천 찬양 TOP 청음회". 서버는 `supabase-update-listen-top.sql`(작은 파일, 한 번 실행) — `supabase-update-explore.sql`에도 같이 반영.
+  - **🎄 마당 캐롤 (진짜 녹음)**: 11/20~12/31 마당 배경음 = `Sound.CAROLS` 10곡 — 미 육군 합창단 'Pershing's Own'(Hark! The Herald Angels Sing · Angels We Have Heard on High · O Tannenbaum · Il est né · Fum Fum Fum · Lo How a Rose · Coventry Carol · This Endris Night) + 미 공군 군악대(Deck the Halls · O Holy Night). **미국 연방정부 저작물 = 퍼블릭 도메인**, 곡도 모두 1929년 전 곡. 파일은 사이트에 넣지 않고 **Wikimedia Commons(upload.wikimedia.org)에서 바로 재생**(아이폰용 mp3 변환본 → 원본 ogg → 영어 위키 쪽 순서로 찾음, 안 되면 다음 곡). 섞어서 계속, 볼륨 0.32, 바람·새소리는 작게(0.4). 청음회·CD 플레이어가 켜져 있거나 마당이 아니거나 화면을 안 보면 저절로 작아지며 멈춤(`carolWant`/`carolTick`). 하루 한 번 "🎄 마당 캐롤: 곡 이름" 안내. sw.js는 ogg·wikimedia를 저장하지 않게.
+- 버전: world `2026-11-21f` = app `WORLD_VER`(이번엔 world 안 바뀜), sw `qpc-2026-11-26a`.
 
 ## 🌙 2·3차 새 단장 (2026-11-18 오후) — `quengroot-netlify-2026-11-18-round3.zip`
 - **🔥 뒷마당 다시 짓기 (사용자 그림대로, 건물이 앞)** world.js `buildBackyard`:
@@ -342,6 +345,7 @@
 - `supabase-update-yard.sql` **2026-11-18 낮**: 미션 새 종류 · 고양이 특식 · 산책 노트 (site SQL 다음에)
 - `supabase-update-round3.sql` **2026-11-18 오후**: 청음회 · 말씀 노트 · 추천 찬양 순위 · 미션 새로 · 쇼룸 재고·픽업·내 주문 · 스케이트 이번 주 · 응원 카드 · 습관 챌린지 (yard SQL 다음에)
 - `supabase-update-explore.sql` **2026-11-20 밤** (round3 다음): 자동 청음회(listen_auto·listen_auto_ensure·admin_listen_auto_set·listen_list에 auto·listen_notify_gate) · 추천 찬양 secs·rec_set_secs · mission_add 새 종류(truck·frag·xfrag·ex·exdone·exgem·exwith·exbox·exdeco·exflavor) · 탐험 장터(explore_shop·explore_points·shop_buy·shop_me·shop_today) · 명판(explore_hall·hall_join·hall_list) · admin_explore_stats. 끝에 pg_cron 주석(선택)
+- `supabase-update-listen-top.sql` **2026-11-26** (explore 다음): 자동 청음회 곡을 추천 찬양 ❤️ 순위 TOP 30분 안팎으로
 - `functions/qt.js` **2026-11-20** 넷리파이 함수: 두란노 생명의 삶 오늘 제목·본문 범위만 → `/.netlify/functions/qt?d=YYYY-MM-DD`
 - `supabase-update-site.sql` **2026-11-18 추가분**: 📱 기기 연결(device_codes, device_fails, device_code_make, device_link, name_known) + 📊 관리자 요약(admin_summary) + 🧀 주문 연락처 30일 정리(cm_orders.status_at, order_contact_cleanup, admin_order_status·admin_orders 새로 씀). missions SQL 다음에 실행, 여러 번 실행해도 안전
 - `.github/workflows/supabase-keepalive.yml` 깃허브가 매일 Supabase에 한 번 들르는 자동 실행(넷리파이와 상관없음)

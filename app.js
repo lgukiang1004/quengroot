@@ -392,9 +392,11 @@ class DemoBackend {
     const [a] = await this.listenAutoGet(), ny = nyParts(); if (!a.on_ || ny.dow !== a.dow) return null;
     const l = this._L(); if (l.some((e) => e.auto && e.auto_day === ny.d)) return null;
     const st = nyAt(ny.d, a.hh, a.mm); if (st < Date.now() - 20 * 60e3) return null;
-    const songs = (await this.listRecs()).filter((r) => r.link).slice(0, a.n).map((r) => ({ v: r.link.slice(-11), t: clip(r.title + (r.artist ? " · " + r.artist : ""), 60), s: r.secs || 240 }));
+    // 2026-11-26: ❤️ 많은 순으로 위에서부터, 30분 안팎(32분 이하) 4~5곡
+    const songs = []; let tot = 0;
+    for (const r of (await this.listRecs()).filter((r) => r.link).sort((x, y) => (y.like_count || 0) - (x.like_count || 0))) { const sec = r.secs || 240; if (songs.length >= 5 || (songs.length >= 4 && tot >= 1500)) break; if (tot + sec > 1920) continue; songs.push({ v: r.link.slice(-11), t: clip(r.title + (r.artist ? " · " + r.artist : ""), 60), s: sec }); tot += sec; }
     if (!songs.length) return null; const id = Math.max(0, ...l.map((x) => x.id)) + 1;
-    l.push({ id, host: "그루터기", title: "이번 주 추천 찬양 청음회", descr: "이번 주 찬양팀 방에 올라온 최신 추천 찬양을 함께 들어요 🎶", starts_at: new Date(st).toISOString(), ends_at: new Date(st + songs.reduce((x, y) => x + y.s, 0) * 1000).toISOString(), songs, mine: false, auto: true, auto_day: ny.d });
+    l.push({ id, host: "그루터기", title: "이번 주 추천 찬양 TOP 청음회", descr: "찬양팀 방 추천 찬양 ❤️ 순위 위에서부터 30분 정도 함께 들어요 🎶", starts_at: new Date(st).toISOString(), ends_at: new Date(st + songs.reduce((x, y) => x + y.s, 0) * 1000).toISOString(), songs, mine: false, auto: true, auto_day: ny.d });
     store.set("demo_listen", l); return id;
   }
   _N() { return store.get("demo_notes", []); }
@@ -3120,9 +3122,56 @@ const Sound = {
     m.gain.linearRampToValueAtTime(room === "worship" ? 0.22 : room === "room301" ? 0.18 : 0.32, ctx.currentTime + 2.5);
     m.connect(ctx.destination); this.master = m;
     if (room === "praise") return; // 연습실은 배경음 없이 (악기 소리·CD가 잘 들리게)
-    if (room === "worship" || room === "room301") this.piano(); else if (room === "cafe" || room === "vision" || room === "showroom") this.jazz(); else this.outdoor(1);
+    if (room === "worship" || room === "room301") this.piano(); else if (room === "cafe" || room === "vision" || room === "showroom") this.jazz(); else if (this.carolSeason()) { this.outdoor(0.4); this.carols(); } else this.outdoor(1);
   },
   song() {}, // 예전 마당 음원 자리 (지금은 아무것도 안 해요)
+  // 🎄 2026-11-26: 크리스마스 철(11/20~12/31) 마당 = 진짜 사람이 부르고 연주한 캐롤 (기계음 아님)
+  //   전부 미국 육군 합창단·공군 군악대 녹음 = 미국 정부 저작물이라 퍼블릭 도메인(저작권 없음), 곡도 모두 1929년 전 곡.
+  //   파일은 Wikimedia Commons에서 바로 재생 (아이폰은 mp3 변환본, 안 되면 원본 ogg). 사이트 용량은 그대로예요.
+  CAROLS: [
+    ["Deck the Halls · 미 공군 군악대", "5/53/Deck_the_Halls_(USAFB_Concert_Band).ogg"],
+    ["천사 찬송하기를 · 미 육군 합창단", "4/43/U.S._Army_Band_-_Hark!_The_Herald_Angels_Sing.ogg"],
+    ["Angels We Have Heard on High · 미 육군 합창단", "8/87/U.S._Army_Band_-_Angels_We_Have_Heard_on_High.ogg"],
+    ["O Tannenbaum · 미 육군 합창단", "b/bc/U.S._Army_Band_-_O_Tannenbaum.ogg"],
+    ["Il est né, le divin Enfant · 미 육군 합창단", "6/67/U.S._Army_Band_-_Il_est_ne,_le_divin_Enfant.ogg"],
+    ["Fum, Fum, Fum · 미 육군 합창단", "b/b2/U.S._Army_Band_-_Fum,_Fum,_Fum.ogg"],
+    ["Lo, How a Rose E'er Blooming · 미 육군 합창단", "c/c9/U.S._Army_Band_-_Lo_How_a_Rose.ogg"],
+    ["Coventry Carol · 미 육군 합창단", "6/66/U.S._Army_Band_-_Coventry_Carol.ogg"],
+    ["This Endris Night · 미 육군 합창단", "1/19/U.S._Army_Band_-_This_Endris_Night.ogg"],
+    ["거룩한 밤 (O Holy Night) · 미 공군 군악대", "8/87/O_Holy_Night_-_Concert_Band_-_United_States_Air_Force_Heritage_of_America_Band.mp3"],
+  ],
+  carolEl: null, carolI: -1, carolOrder: [], carolFails: 0, carolTry: 0, carolNow: "",
+  carolSeason() { const d = nyDay(), m = +d.slice(5, 7), day = +d.slice(8, 10); return m === 12 || (m === 11 && day >= 20); },
+  // k: 0 Commons mp3 변환본 · 1 Commons 원본 · 2 영어 위키 mp3 변환본 · 3 영어 위키 원본 (파일이 어느 쪽에 있든 찾아요)
+  carolSrc(path, k) { const C = `https://upload.wikimedia.org/wikipedia/${k >= 2 ? "en" : "commons"}/`, f = path.split("/").pop(); return k % 2 === 0 && !/\.mp3$/.test(f) ? `${C}transcoded/${path}/${f}.mp3` : C + path; },
+  carols() {
+    if (!this.carolEl) {
+      const el = this.carolEl = new Audio(); el.preload = "auto"; el.volume = 0;
+      el.addEventListener("ended", () => this.carolNext());
+      el.addEventListener("playing", () => { this.carolFails = 0; });
+      el.addEventListener("error", () => { if (this.carolTry < 3) { this.carolTry++; el.src = this.carolSrc(this.CAROLS[this.carolI][1], this.carolTry); this.carolWant() && el.play().catch(() => {}); } else { this.carolFails++; if (this.carolFails < this.CAROLS.length) this.carolNext(); } });
+      setInterval(() => this.carolTick(), 1500);
+    }
+    if (this.carolI < 0) this.carolNext(); else this.carolTick();
+  },
+  carolNext() {
+    if (!this.carolOrder.length) { this.carolOrder = this.CAROLS.map((_, k) => k).sort(() => Math.random() - 0.5); }
+    this.carolI = this.carolOrder.shift(); this.carolTry = 0;
+    const [t, path] = this.CAROLS[this.carolI]; this.carolNow = t;
+    this.carolEl.src = this.carolSrc(path, 0); this.carolEl.volume = 0;
+    if (this.carolWant()) this.carolEl.play().catch(() => {});
+    if (this.carolWant() && store.get("carolHint", "") !== nyDay()) { store.set("carolHint", nyDay()); toast(`🎄 마당 캐롤: ${t} (저작권 없는 녹음)`); }
+  },
+  // 들어도 되는 때: 소리 켬 · 마당 · 화면 보는 중 · 청음회·CD·연주를 안 들을 때
+  carolWant() {
+    const cd = $("#cdPlayer"), lp = $("#listenPlayer");
+    return this.on && S.room === "yard" && this.carolSeason() && !document.hidden && !(cd && !cd.hidden) && !(lp && !lp.hidden) && !LST.on;
+  },
+  carolTick() {
+    const el = this.carolEl; if (!el) return;
+    if (this.carolWant()) { if (el.paused && el.src) el.play().catch(() => {}); el.volume = Math.min(0.32, el.volume + 0.08); }
+    else if (!el.paused) { el.volume = Math.max(0, el.volume - 0.16); if (el.volume <= 0.01) el.pause(); }
+  },
   piano() {
     const ctx = this.ctx, m = this.master;
     const delay = ctx.createDelay(); delay.delayTime.value = 0.38;
@@ -3274,6 +3323,7 @@ const Sound = {
     this.timers.push(setInterval(() => { if (Math.random() < 0.4) chirp(); }, 2200));
   },
   stop() {
+    if (this.carolEl && !this.carolWant()) this.carolEl.pause();
     this.timers.forEach(clearInterval); this.timers = [];
     this.srcs.forEach((s) => { try { s.stop(); } catch {} }); this.srcs = [];
     if (this.master) {
@@ -3287,7 +3337,7 @@ function setSound(on, quiet) {
   Sound.on = on; store.set("soundOff", !on);
   const b = $("#soundBtn"); b.classList.toggle("on", Sound.on); b.firstChild.textContent = Sound.on ? "🔊" : "🔈";
   Sound.on ? Sound.start(S.room) : Sound.stop();
-  const msg = { yard: "바람 소리와 새소리를 틀었어요", worship: "잔잔한 피아노를 틀었어요", cafe: "찬송가 재즈를 틀었어요 🎷", vision: "찬송가 재즈를 틀었어요 🎷", room301: "작은 소리로 피아노를 틀었어요 😌", showroom: "쇼룸에 재즈를 틀었어요 🧀🎷", praise: "연습실은 배경음 없이 조용해요 · 악기를 쳐 보세요 🎸" };
+  const msg = { yard: Sound.carolSeason() ? "🎄 마당에 캐롤을 틀었어요 (진짜 합창단·군악대 녹음)" : "바람 소리와 새소리를 틀었어요", worship: "잔잔한 피아노를 틀었어요", cafe: "찬송가 재즈를 틀었어요 🎷", vision: "찬송가 재즈를 틀었어요 🎷", room301: "작은 소리로 피아노를 틀었어요 😌", showroom: "쇼룸에 재즈를 틀었어요 🧀🎷", praise: "연습실은 배경음 없이 조용해요 · 악기를 쳐 보세요 🎸" };
   if (!quiet) toast(Sound.on ? msg[S.room] : "배경음을 껐어요");
 }
 $("#soundBtn").onclick = () => setSound(!Sound.on);
@@ -6031,7 +6081,7 @@ function renderListenAuto() {
   const list = $("#listenList"); if (!list) return;
   let box = $("#lsAuto"); if (!box) { box = h("div", { id: "lsAuto", class: "ls-auto" }); list.before(box); }
   const a = LAUTO.cfg;
-  const info = h("p", { class: "ls-auto-info" }, a.on_ ? `🗓 매주 ${DOW_KO[a.dow]}요일 ${hmKo(a.hh, a.mm)}엔 자동 청음회가 열려요 — 그 주 찬양팀 방에 올라온 최신 추천 찬양 ${a.n || 5}곡을 함께 들어요` : "🗓 자동 청음회는 지금 꺼져 있어요");
+  const info = h("p", { class: "ls-auto-info" }, a.on_ ? `🗓 매주 ${DOW_KO[a.dow]}요일 ${hmKo(a.hh, a.mm)}엔 자동 청음회가 열려요 — 찬양팀 방 추천 찬양 ❤️ 순위 위에서부터 4~5곡, 30분 정도 함께 들어요` : "🗓 자동 청음회는 지금 꺼져 있어요");
   if (!S.admin) { box.replaceChildren(info); return; }
   const sel = h("select", {}, ...DOW_KO.map((d, i) => h("option", { value: i, text: d + "요일", selected: i === a.dow })));
   const tm = h("input", { type: "time", value: `${String(a.hh).padStart(2, "0")}:${String(a.mm).padStart(2, "0")}` });

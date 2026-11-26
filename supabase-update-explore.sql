@@ -1,7 +1,7 @@
 -- =====================================================================
 --  퀸장그루터기 · 2026-11-20 '탐험 라운드' 추가분 (supabase-update-round3.sql 다음에 실행)
 --  여러 번 실행해도 안전해요. admin_check() 함수(처음 설정)를 사용해요.
---   ① 🎶 매주 자동 청음회 (토요일 밤 10:30, 그 주 최신 추천 찬양 5곡) + 시간 설정 + 30분 전 알림 확인
+--   ① 🎶 매주 자동 청음회 (토요일 밤 10:30, 추천 찬양 ❤️ 순위 위에서부터 30분 안팎 4~5곡) + 시간 설정 + 30분 전 알림 확인
 --   ② 🎵 추천 찬양 곡 길이(초) 저장 — 자동 청음회에 쓰려고
 --   ③ 🍡 고양이 특식 조각 (푸드 트럭·쇼룸 ⭐3) · 🗺 탐험 도장판 기록 → 미션 기록(mission_add)이 받는 종류를 늘려요
 --   ④ 🗺 탐험 장터(점수로 사기) · 오늘의 장터 물건(팻말 말씀·청음회 응원·돗자리 색) · 🏅 100일 탐험가 명판 · 관리자 장소별 방문 수
@@ -56,7 +56,8 @@ begin
 end; $$;
 
 -- 화면이 들어올 때마다 불러요. 그날(뉴욕)이 청음회 요일이면, 아직 없을 때만 한 번 만들어요.
--- 곡: 지난 한 주 동안 올라온 추천 찬양 중 유튜브 링크·길이가 있는 최신 n곡 (모자라면 그 전 최신 곡으로 채움), 전체 45분까지
+-- 2026-11-26: 곡 = 추천 찬양 ❤️ 순위 (이번 주 ❤️ 많은 순 → 전체 ❤️ 많은 순 → 최신 순) 중 유튜브 링크·길이가 있는 곡으로
+--   위에서부터 담되 전체가 30분 안팎(32분 이하)이 되게, 4~5곡 (긴 곡이라 넘치면 건너뛰고 다음 곡)
 create or replace function public.listen_auto_ensure()
 returns bigint language plpgsql security definer set search_path = public as $$
 declare a listen_auto; v_ny timestamp := now() at time zone 'America/New_York'; v_day date; v_start timestamptz;
@@ -69,18 +70,20 @@ begin
   if exists (select 1 from listen_events where auto_day = v_day) then return null; end if;
   v_start := (v_day + make_time(a.hh, a.mm, 0)) at time zone 'America/New_York';
   if v_start < now() - interval '20 minutes' then return null; end if;   -- 이미 지난 시간이면 이번 주는 건너뛰어요
-  for r in (select id, title, artist, link, secs, (created_at > v_start - interval '7 days') as fresh from song_recs
-             where not hidden and link <> '' and coalesce(secs, 0) between 20 and 1200
-             order by (created_at > v_start - interval '7 days') desc, created_at desc limit 20) loop
-    exit when v_cnt >= a.n;
-    if v_sec + r.secs > 45 * 60 then continue; end if;
+  for r in (select s.id, s.title, s.artist, s.link, s.secs,
+                   (select count(*) from song_rec_marks m where m.rid = s.id and m.kind = 'like' and m.at > now() - interval '7 days') as wk
+              from song_recs s
+             where not s.hidden and s.link <> '' and coalesce(s.secs, 0) between 20 and 1200
+             order by wk desc, s.like_count desc, s.created_at desc limit 30) loop
+    exit when v_cnt >= 5 or (v_cnt >= 4 and v_sec >= 25 * 60);
+    if v_sec + r.secs > 32 * 60 then continue; end if;   -- 30분 안팎으로
     v_songs := v_songs || jsonb_build_array(jsonb_build_object('v', right(r.link, 11), 't', left(r.title || case when r.artist <> '' then ' · ' || r.artist else '' end, 60), 's', r.secs));
     v_sec := v_sec + r.secs; v_cnt := v_cnt + 1;
   end loop;
   if v_cnt = 0 then return null; end if;
   begin
     insert into listen_events (token, host, title, descr, starts_at, ends_at, songs, auto_day)
-      values ('auto-weekly', '그루터기', '이번 주 추천 찬양 청음회', '이번 주 찬양팀 방에 올라온 최신 추천 찬양을 함께 들어요 🎶', v_start, v_start + make_interval(secs => v_sec), v_songs, v_day)
+      values ('auto-weekly', '그루터기', '이번 주 추천 찬양 TOP 청음회', '찬양팀 방 추천 찬양 ❤️ 순위 위에서부터 30분 정도 함께 들어요 🎶', v_start, v_start + make_interval(secs => v_sec), v_songs, v_day)
       returning id into v_id;
   exception when unique_violation then return null; end;
   return v_id;
